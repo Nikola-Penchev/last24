@@ -23,5 +23,14 @@ window.maplibregl||document.write("<script src=\"https://cdn.jsdelivr.net/npm/ma
 </script>')
 if ($Web) { $page = $page.Replace("window.SNAPSHOT={}", "window.SNAPSHOT={web:true}") }
 $page = $page.Replace('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>', '')
+if ($Web) {
+  # Public version: only our own code may run. No spare library from outside, and a policy that lists the allowed inline scripts.
+  $page = [regex]::Replace($page, '<script>\s*window\.maplibregl\|\|document\.write\(.*?\);\s*</script>', '')
+  $page = $page.Replace("`r`n", "`n")   # browsers hash the scripts with plain line ends
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $ok = [regex]::Matches($page, '(?s)<script>(.*?)</script>') | ForEach-Object { "'sha256-" + [Convert]::ToBase64String($sha.ComputeHash($u.GetBytes($_.Groups[1].Value))) + "'" }
+  $policy = "default-src 'none'; script-src 'self' $($ok -join ' '); worker-src blob:; connect-src 'self' data: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'"
+  $page = $page.Replace('<meta charset="utf-8">', "<meta charset=`"utf-8`">`n<meta http-equiv=`"Content-Security-Policy`" content=`"$policy`">`n<meta name=`"referrer`" content=`"strict-origin-when-cross-origin`">")
+}
 [IO.File]::WriteAllText("$out\index.html", $page, $u)
 Get-ChildItem $out | ForEach-Object { "$($_.Name) $($_.Length)" }
