@@ -178,7 +178,7 @@ body.full header,body.full .controls{display:none}
 const T = {
   bg:{ brand:"Последните 24\u00a0часа в България и по света", fav:"От любимите ти",favHint:"Отбележи любими теми със звездата и избери градове. Те излизат първи.",favTowns:"Любими градове",star:"Любима тема",rest:"Останалите новини",isNew:"Ново",newBtn:n=>`Нови (${n})`,newHint:"от последното ти влизане",
     brief:h=>h<12?"Сутрешен преглед":h<18?"Обеден преглед":"Вечерен преглед",briefBg:"Най-важното в България",briefWorld:"Най-важното по света",translate:n=>`Преведи ${n} английски заглавия`,translating:"Превеждам…",noTranslate:"Преводът не стана в този браузър.",auto:"автоматичен превод",region:c=>c+" и района",capital:"София и цялата страна",national:"За цялата страна",news:n=>n===1?"1 новина":n+" новини",
-    status:(h,n,m,next)=>`Обновено в ${h}, следва в ${next}. ${n} статии от ${m} медии`, loading:"Събирам новините…", world:"Свят", bg:"България", near:"Около мен",
+    next:", следва в ",status:(h,n,m,next)=>`Обновено в ${h}${next}. ${n} статии от ${m} медии`, loading:"Събирам новините…", world:"Свят", bg:"България", near:"Около мен",
     back:"Обратно към списъка", home:"Цялата Земя", full:"Цял екран", unfull:"Изход", clock:"Върни деня назад", now:"сега", until:"до",
     search:"Търси град, тема или дума", topics:n=>n?`Теми: ${n}`:"Всички теми", fresh:"Актуални събития", show:n=>n===1?"Покажи 1 събитие":`Покажи ${n} събития`, clear:"Изчисти",
     events:n=>n===1?"1 събитие":n+" събития", empty:"Няма събития за този избор.", reset:"Покажи всички", elsewhere:n=>`Търси и по света (${n})`,
@@ -204,7 +204,7 @@ const T = {
       life:["Лайфстайл и любопитно","туризъм, кулинария, шоубизнес, здраве и красота"]} },
   en:{ brand:"The last 24\u00a0hours in Bulgaria and the world", fav:"From your favourites",favHint:"Star your favourite topics and pick towns. They come first.",favTowns:"Favourite towns",star:"Favourite topic",rest:"Other stories",isNew:"New",newBtn:n=>`New (${n})`,newHint:"since your last visit",
     brief:h=>h<12?"Morning brief":h<18?"Midday brief":"Evening brief",briefBg:"Top stories in Bulgaria",briefWorld:"Top stories in the world",translate:n=>"",translating:"",noTranslate:"",auto:"machine translation",region:c=>c+" and surroundings",capital:"Sofia and nationwide",national:"Nationwide",news:n=>n===1?"1 story":n+" stories",
-    status:(h,n,m,next)=>`Updated at ${h}, next at ${next}. ${n} articles from ${m} outlets`, loading:"Collecting the news…", world:"World", bg:"Bulgaria", near:"Near me",
+    next:", next at ",status:(h,n,m,next)=>`Updated at ${h}${next}. ${n} articles from ${m} outlets`, loading:"Collecting the news…", world:"World", bg:"Bulgaria", near:"Near me",
     back:"Back to the list", home:"Whole Earth", full:"Full screen", unfull:"Exit", clock:"Rewind the day", now:"now", until:"until",
     search:"Search a place, topic or word", topics:n=>n?`Topics: ${n}`:"All topics", fresh:"Happening now", show:n=>n===1?"Show 1 event":`Show ${n} events`, clear:"Clear",
     events:n=>n===1?"1 event":n+" events", empty:"No events match.", reset:"Show all", elsewhere:n=>`Search the world too (${n})`,
@@ -309,7 +309,7 @@ function toTop(){$("content").scrollTop=0;$("panel").scrollTop=0}
 const clockAt=d=>new Date(d).toLocaleTimeString("bg-BG",{hour:"2-digit",minute:"2-digit"}).replace(/ ч\.$/,"");
 function renderChrome(){
   const x=t();document.documentElement.lang=S.lang;document.title=x.brand;
-  $("brand").textContent=x.brand;$("sample").textContent=info?x.status(clockAt(info.at),info.articles,info.outlets,clockAt(Math.max(Date.parse(info.at)+9e5,Date.now()))):down?"":x.loading;$("home").textContent=x.home;tourLabel();
+  $("brand").textContent=x.brand;$("sample").textContent=info?x.status(clockAt(info.at),info.articles,info.outlets,SNAP?"":x.next+clockAt(Math.max(Date.parse(info.at)+9e5,Date.now()))):down?"":x.loading;$("home").textContent=x.home;tourLabel();
   $("full").textContent=S.full?x.unfull:x.full;$("full").setAttribute("aria-pressed",S.full);
   $("clockLabel").textContent=x.clock;if(!translating)trButton();
   $("q").placeholder=x.search;$("q").setAttribute("aria-label",x.search);
