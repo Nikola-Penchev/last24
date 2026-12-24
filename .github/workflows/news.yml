@@ -1,0 +1,42 @@
+# Collects the news, builds web\ and puts it on GitHub Pages. Runs by itself about every 20 minutes.
+name: news
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the news and build the page
+        shell: powershell
+        run: |
+          $server = Start-Process powershell.exe -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$PWD\server.ps1"
+          $ok = $false
+          foreach ($i in 1..60) {
+            try { Invoke-WebRequest -UseBasicParsing http://localhost:8123/api/news | Out-Null; $ok = $true; break } catch { Start-Sleep -Seconds 2 }
+          }
+          if (-not $ok) { throw 'The news did not arrive.' }
+          & .\build-phone.ps1 -Web
+          Stop-Process -Id $server.Id
+          $news = [IO.File]::ReadAllText("$PWD\web\news.json") | ConvertFrom-Json
+          if (@($news.events).Count -lt 50) { throw 'Too few events, the old page stays.' }
+          exit 0
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4
