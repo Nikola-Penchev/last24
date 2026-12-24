@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><title>export</title><pre id="out"></pre>
+<script src="places.js"></script><script src="pipeline.js"></script>
+<script>
+// Помощна страница за build-phone.ps1: изкарва готовите събития като текст.
+(async()=>{
+  const j=await(await fetch("/api/news")).json(),feeds=await(await fetch("/feeds.json")).json(),utf=new TextDecoder(),raw={};
+  for(const k in j.feeds)raw[k]=utf.decode(Uint8Array.from(atob(j.feeds[k].data),c=>c.charCodeAt(0)));
+  const tr=await fetch("/translations.json").then(r=>r.ok?r.json():{}).catch(()=>({}));
+  const now=Date.now(),r=PIPELINE.run(raw,feeds,PLACES,now);
+  const out={now,updated:j.updated,articles:r.articles,outlets:Object.keys(raw).length,events:r.events,tr:Object.fromEntries(r.events.filter(e=>tr[e.title[1]]).map(e=>[e.title[1],tr[e.title[1]]]))};
+  const b=new TextEncoder().encode(JSON.stringify(out));let t="";for(let i=0;i<b.length;i+=30000)t+=String.fromCharCode(...b.subarray(i,i+30000));
+  document.getElementById("out").textContent="BEGIN"+btoa(t)+"END";
+})();
+</script>

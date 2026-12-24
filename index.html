@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1a38">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Последните 24 часа в България и по света</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;800&family=Sofia+Sans+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{
+  --space:#060b1c; --panel:#0e1a38; --raise:#17274f; --line:#2a3c69;
+  --ink:#eef2ff; --soft:#aab8dc; --lamp:#ffd98a; --side:380px; --foot:84px; --sheet:0px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--space);color:var(--ink);font:400 16px/1.45 "Sofia Sans",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+[hidden]{display:none!important}
+
+#map{position:absolute;inset:0;background:
+  radial-gradient(1px 1px at 20% 30%,#fff9,transparent),radial-gradient(1px 1px at 70% 15%,#fff7,transparent),
+  radial-gradient(1.5px 1.5px at 45% 75%,#fff6,transparent),radial-gradient(1px 1px at 85% 60%,#fff9,transparent),
+  radial-gradient(1px 1px at 10% 85%,#fff6,transparent),var(--space);background-size:310px 290px}
+#mapError small{display:block;margin-top:10px;font-size:17px;color:#fff}#mapError{z-index:1;margin:0;padding:12px;border-radius:6px;background:#0e1a38e6;position:absolute;top:40%;left:calc(var(--side) + 40px);right:40px;text-align:center;color:var(--soft)}
+
+.panel{position:absolute;z-index:2;inset:0 auto 0 0;width:var(--side);background:var(--panel);display:flex;flex-direction:column}
+header{padding:18px 20px 0}
+.brand{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font:800 31px/1.02 "Sofia Sans Condensed",sans-serif;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.lang{display:flex}
+.lang button{min-width:40px;min-height:36px;color:var(--soft)}
+.lang [aria-pressed=true]{color:var(--lamp);font-weight:800}
+.sample{margin:6px 0 0;color:var(--lamp);font-size:14px}
+.controls{padding:8px 20px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.scope{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+.scope button{padding:9px 0;color:var(--soft);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.scope [aria-pressed=true]{color:var(--ink);border-color:var(--lamp)}
+.search{display:block;margin-top:12px}
+.search input{width:100%;height:42px;padding:0 12px;background:var(--space);border:1px solid var(--line);border-radius:6px}
+.search input::placeholder{color:#8d9cc6;opacity:1}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.filters button,.pill{min-height:38px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:15px}
+.filters button{flex:1 1 40%}
+#translate{padding:0;text-align:left;text-decoration:underline;font-size:14px}
+.new{display:inline-block;margin-right:6px;padding:0 6px;border-radius:4px;background:var(--lamp);color:#1b2036;font-size:13px;font-weight:800}
+.topic{display:grid;grid-template-columns:1fr 44px;gap:4px}
+.topics .star{display:block;padding:0;text-align:center;font-size:22px;color:var(--soft)}
+.topics .star[aria-pressed=true]{color:var(--lamp);background:none;border-color:var(--lamp)}
+.towns{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 24px}
+.towns button{min-height:38px;padding:4px 11px;border:1px solid var(--line);border-radius:6px}
+.towns [aria-pressed=true]{background:var(--raise);border-color:var(--lamp);color:var(--lamp)}
+.hint{margin:0;padding:0 16px 12px;color:var(--soft);font-size:14px}.hint+.towns{padding-top:0}
+.filters [aria-pressed=true],.filters [aria-expanded=true]{background:var(--raise);border-color:var(--lamp);color:var(--lamp)}
+
+.scroll{flex:1;overflow:auto;scrollbar-color:var(--line) transparent}
+ol{list-style:none;margin:0;padding:14px 16px 20px;display:grid;gap:10px}
+.group{font:800 20px/1.2 "Sofia Sans Condensed",sans-serif;margin:0;padding:6px 0 0}
+.card{border:1px solid var(--line);border-radius:6px}
+.card:hover{border-color:#5b76b8}
+.row{display:grid;grid-template-columns:42px 1fr;gap:10px;width:100%;padding:11px 12px 4px 8px;text-align:left}
+.row b{display:block;font-weight:600;line-height:1.28}
+.row small,.meta{color:var(--soft);font-size:14px}
+.row small{display:block}
+.orb{justify-self:center;margin-top:2px;border-radius:50%;width:var(--d,30px);height:var(--d,30px);background:var(--c);color:#101b3a;display:grid;place-items:center;flex:none}
+.orb svg{width:62%;height:62%}
+.orb.hollow{background:none;border:3px solid var(--c);color:var(--c)}
+.link{display:inline-flex;align-items:center;min-height:36px;color:var(--lamp);font-weight:600;text-underline-offset:3px}
+.card .link{margin-left:60px}
+.note{padding:20px;color:var(--soft)}
+.note p{margin:0 0 12px}
+.near{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:14px 16px 0}
+.near select{min-height:38px;padding:4px 8px;background:var(--space);border:1px solid var(--line);border-radius:6px}
+.near p{flex-basis:100%;margin:0;color:var(--soft);font-size:14px}
+.pill{background:var(--lamp);border-color:var(--lamp);color:#1b2036}
+.pill.quiet{background:none;color:var(--ink);border-color:var(--line)}
+
+.pickbar{position:sticky;top:0;z-index:1;display:flex;gap:8px;padding:12px 16px;background:var(--panel)}
+.pickbar .pill:first-child{flex:1}
+.topics{list-style:none;margin:0;padding:0 16px 20px;display:grid;gap:6px}
+.topics button{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;width:100%;padding:8px 10px;text-align:left;border:1px solid var(--line);border-radius:6px}
+.topics b{display:block;font-weight:600;line-height:1.25}
+.topics small{color:var(--soft);font-size:13.5px;line-height:1.3;display:block}
+.topics [aria-pressed=true]{background:var(--raise);border-color:var(--c)}
+
+article{padding:12px 20px 28px}
+.grouphead{padding-bottom:0}.grouphead p{margin:0}
+.back{padding:8px 0;color:var(--lamp);font-weight:600}
+article h2{font:800 29px/1.1 "Sofia Sans Condensed",sans-serif;margin:10px 0;text-wrap:balance}
+.tag{display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:600}
+.warn{display:inline-block;margin:0 0 10px;padding:3px 9px;border:1px dashed var(--lamp);color:var(--lamp);font-size:14px}
+article p{margin:12px 0}
+h3{font-size:16px;margin:18px 0 8px}
+.sources{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:6px}
+.sources li{padding:4px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px}.sources small{color:var(--soft);text-align:right}.sources li+li{border-top:1px solid var(--line)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:18px 0;padding-top:14px;border-top:1px solid var(--line)}
+dt{color:var(--soft)} dd{margin:0;font-weight:600}
+
+.tools{position:absolute;z-index:2;left:calc(var(--side) + 14px);right:56px;top:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.tools button{pointer-events:auto;min-height:38px;padding:6px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px}
+.tools #tour{background:var(--lamp);border-color:var(--lamp);color:#1b2036}
+.time{position:absolute;z-index:2;left:var(--side);right:0;bottom:var(--sheet);height:var(--foot);padding:10px 30px 0;background:linear-gradient(transparent,var(--space) 45%)}
+.time label{display:flex;justify-content:space-between;font-size:15px}
+.time output{font-weight:600}
+.track{position:relative}
+.track input{width:100%;margin:8px 0 0;accent-color:var(--lamp);height:22px;cursor:pointer}
+.ticks{position:absolute;left:8px;right:8px;top:2px;height:6px;pointer-events:none}
+.ticks i{position:absolute;width:3px;height:6px;margin-left:-1px;background:var(--c)}
+
+.maplibregl-popup-content{background:var(--panel);color:var(--ink);font:600 15px/1.3 "Sofia Sans",sans-serif;padding:9px 12px;border-radius:6px}
+.maplibregl-popup-tip{display:none}
+.maplibregl-ctrl-bottom-right{bottom:calc(var(--sheet) + var(--foot))}
+body.full:not(.has-sel){--side:0px}
+body.full:not(.has-sel) .panel{display:none}
+body.full header,body.full .controls{display:none}
+
+@media (max-width:760px){
+  :root{--foot:66px}
+  body{--sheet:54%}
+  body.full{--sheet:0px} body.full.has-sel{--sheet:44%}
+  .panel{inset:auto 0 0 0;width:auto;height:var(--sheet);border-radius:16px 16px 0 0;display:block;overflow:auto;overscroll-behavior:contain}
+  .scroll{overflow:visible}
+  body.has-sel header,body.has-sel .controls{display:none}
+  .back{position:sticky;top:0;width:100%;text-align:left;background:var(--panel)}
+  header{padding:14px 16px 0} h1{font-size:23px} .sample{margin-top:2px}
+  .controls{position:sticky;top:0;z-index:2;padding:2px 16px 10px}
+  .search{margin-top:8px}
+  .pickbar{position:static}
+  ol{padding:10px 12px 20px} article{padding:4px 16px 24px}
+  .tools{left:10px;top:max(10px,env(safe-area-inset-top));gap:6px}
+  .tools button{padding:6px 10px}
+  body:not(.full) #home{display:none}
+  .time{left:0;padding:6px 16px 0}
+  #mapError{left:20px;right:20px;top:18%}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<p id="mapError" hidden></p>
+
+<main class="panel" id="panel">
+  <header>
+    <div class="brand">
+      <h1 id="brand"></h1>
+      <div class="lang" role="group" aria-label="Език / Language">
+        <button data-lang="bg" lang="bg" aria-label="Български">БГ</button><button data-lang="en" lang="en" aria-label="English">EN</button>
+      </div>
+    </div>
+    <p class="sample" id="sample"></p>
+    <button class="link" id="translate" hidden></button>
+  </header>
+  <div class="controls">
+    <div class="scope" role="group">
+      <button data-scope="world"></button><button data-scope="bg"></button><button data-scope="near"></button>
+    </div>
+    <label class="search"><input id="q" type="search" autocomplete="off" enterkeyhint="search"></label>
+    <div class="filters"><button id="pick" aria-expanded="false"></button><button id="fresh" aria-pressed="false"></button><button id="brief" aria-pressed="false"></button><button id="new" aria-pressed="false" hidden></button></div>
+  </div>
+  <div class="scroll" id="content"></div>
+</main>
+
+<div class="tools"><button id="tour"></button><button id="home"></button><button id="full" aria-pressed="false"></button></div>
+<section class="time">
+  <label for="clock"><span id="clockLabel"></span><output id="clockOut" for="clock"></output></label>
+  <div class="track"><div class="ticks" id="ticks"></div><input id="clock" type="range" min="-24" max="0" step="0.25" value="0"></div>
+</section>
+
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="places.js"></script>
+<script src="pipeline.js"></script>
+<script>
+const T = {
+  bg:{ brand:"Последните 24\u00a0часа в България и по света", fav:"От любимите ти",favHint:"Отбележи любими теми със звездата и избери градове. Те излизат първи.",favTowns:"Любими градове",star:"Любима тема",rest:"Останалите новини",isNew:"Ново",newBtn:n=>`Нови (${n})`,newHint:"от последното ти влизане",
+    brief:h=>h<12?"Сутрешен преглед":h<18?"Обеден преглед":"Вечерен преглед",briefBg:"Най-важното в България",briefWorld:"Най-важното по света",translate:n=>`Преведи ${n} английски заглавия`,translating:"Превеждам…",noTranslate:"Преводът не стана в този браузър.",auto:"автоматичен превод",region:c=>c+" и района",capital:"София и цялата страна",national:"За цялата страна",news:n=>n===1?"1 новина":n+" новини",
+    status:(h,n,m,next)=>`Обновено в ${h}, следва в ${next}. ${n} статии от ${m} медии`, loading:"Събирам новините…", world:"Свят", bg:"България", near:"Около мен",
+    back:"Обратно към списъка", home:"Цялата Земя", full:"Цял екран", unfull:"Изход", clock:"Върни деня назад", now:"сега", until:"до",
+    search:"Търси град, тема или дума", topics:n=>n?`Теми: ${n}`:"Всички теми", fresh:"Актуални събития", show:n=>n===1?"Покажи 1 събитие":`Покажи ${n} събития`, clear:"Изчисти",
+    events:n=>n===1?"1 събитие":n+" събития", empty:"Няма събития за този избор.", reset:"Покажи всички", elsewhere:n=>`Търси и по света (${n})`,
+    freshEmpty:"Няма нищо ново през последните 3 часа за този избор.",
+    when:"Кога", where:"Къде", prec:"Точност", countries:"Държави", media:"Медии", bgmedia:"Български медии", articles:"Публикации", score:"Важност",
+    of:"от 100", scoreBg:"Важност за България", warn:"Непотвърдено", open:"Към новината", sources:"Прочети новината",
+    source:"Показваме само кратък откъс. Темата, мястото и важността са определени автоматично и може да са неточни.",
+    inBg:"В България", abroad:"По света, свързани с България", more:n=>`Покажи още (${n})`, lang:{en:"на английски",bg:"на български"}, noplace:"Без точно място",
+    down:"Новините не се заредиха. Стартирай сайта от файла start.cmd и остави прозореца му отворен.", tour:"Обиколи топ 5", stop:(i,n)=>`Спри (${i} от ${n})`,
+    wait:"Търся къде се намираш. Ако браузърът попита, разреши достъпа до местоположението.",
+    geo:{1:"Достъпът до местоположението е отказан. Разреши го от иконката до адреса на страницата и опитай пак.",2:"Местоположението не може да се определи. Провери дали GPS е включен и опитай пак.",3:"Определянето отне твърде дълго. Опитай пак, по възможност на открито.",0:"Този браузър не поддържа местоположение."},
+    retry:"Опитай пак", radius:"Разстояние", km:n=>n+" км", away:n=>n<1?"на по-малко от 1 км от теб":`на около ${n} км от теб`,
+    far:r=>`Няма събития до ${r} км. Показваме най-близките.`, priv:"Местоположението се ползва само в браузъра ти и не се запазва.", you:"Ти си тук",
+    err:"Картата не се зареди. Провери интернет връзката и презареди страницата. Списъкът с новини работи и без нея.",
+    ago:h=>h<1?"преди по-малко от час":Math.round(h)===1?"преди 1 час":`преди ${Math.round(h)} часа`,
+    precs:{city:"град",village:"населено място",quarter:"квартал",mountain:"планина",place:"местност",region:"само област",country:"само държава",none:"неизвестна"},
+    cats:{politics:["Политика и управление","вътрешна политика, избори, парламент, правителство, местна власт"],economy:["Икономика и бизнес","цени, инфлация, еврозона, заплати, имоти, инвестиции"],
+      energy:["Енергетика","ток, парно, газ, ядрена енергетика, възобновяеми източници"],health:["Здравеопазване","болници, лекарства, здравна каса, спешна помощ, медицина"],
+      society:["Общество и социална сфера","пенсии, демография, социални помощи, граждански инициативи"],justice:["Правосъдие и криминалистика","съдебни дела, прокуратура, полиция, разследвания, пътни инциденти"],
+      world:["Международни новини и сигурност","ЕС, НАТО, Балкани, глобални конфликти, външна политика"],culture:["Култура и изкуство","театър, кино, литература, музика, концерти, изложби, традиции"],
+      education:["Образование и наука","училища, университети, матури, научни открития"],tech:["Технологии и дигитален свят","изкуствен интелект, иновации, киберсигурност, комуникации"],
+      climate:["Екология и време","прогноза за времето, бедствия, замърсяване на въздуха, климат"],sport:["Спорт","футбол, волейбол, тенис, зимни спортове, олимпийски и световни първенства"],
+      life:["Лайфстайл и любопитно","туризъм, кулинария, шоубизнес, здраве и красота"]} },
+  en:{ brand:"The last 24\u00a0hours in Bulgaria and the world", fav:"From your favourites",favHint:"Star your favourite topics and pick towns. They come first.",favTowns:"Favourite towns",star:"Favourite topic",rest:"Other stories",isNew:"New",newBtn:n=>`New (${n})`,newHint:"since your last visit",
+    brief:h=>h<12?"Morning brief":h<18?"Midday brief":"Evening brief",briefBg:"Top stories in Bulgaria",briefWorld:"Top stories in the world",translate:n=>"",translating:"",noTranslate:"",auto:"machine translation",region:c=>c+" and surroundings",capital:"Sofia and nationwide",national:"Nationwide",news:n=>n===1?"1 story":n+" stories",
+    status:(h,n,m,next)=>`Updated at ${h}, next at ${next}. ${n} articles from ${m} outlets`, loading:"Collecting the news…", world:"World", bg:"Bulgaria", near:"Near me",
+    back:"Back to the list", home:"Whole Earth", full:"Full screen", unfull:"Exit", clock:"Rewind the day", now:"now", until:"until",
+    search:"Search a place, topic or word", topics:n=>n?`Topics: ${n}`:"All topics", fresh:"Happening now", show:n=>n===1?"Show 1 event":`Show ${n} events`, clear:"Clear",
+    events:n=>n===1?"1 event":n+" events", empty:"No events match.", reset:"Show all", elsewhere:n=>`Search the world too (${n})`,
+    freshEmpty:"Nothing new in the last 3 hours for this selection.",
+    when:"When", where:"Where", prec:"Precision", countries:"Countries", media:"Outlets", bgmedia:"Bulgarian outlets", articles:"Articles", score:"Importance",
+    of:"of 100", scoreBg:"Importance in Bulgaria", warn:"Unconfirmed", open:"Read the story", sources:"Read the story",
+    source:"We show only a short excerpt. Topic, place and importance are set automatically and may be wrong.",
+    inBg:"In Bulgaria", abroad:"Abroad, related to Bulgaria", more:n=>`Show more (${n})`, lang:{en:"in English",bg:"in Bulgarian"}, noplace:"No exact place",
+    down:"The news did not load. Start the site with the start.cmd file and keep its window open.", tour:"Tour the top 5", stop:(i,n)=>`Stop (${i} of ${n})`,
+    wait:"Finding your location. If the browser asks, allow access to it.",
+    geo:{1:"Location access is blocked. Allow it from the icon next to the page address and try again.",2:"Your location could not be determined. Check that GPS is on and try again.",3:"Finding your location took too long. Try again, outdoors if possible.",0:"This browser does not support location."},
+    retry:"Try again", radius:"Distance", km:n=>n+" km", away:n=>n<1?"less than 1 km from you":`about ${n} km from you`,
+    far:r=>`No events within ${r} km. Showing the nearest ones.`, priv:"Your location is used only in your browser and is not saved.", you:"You are here",
+    err:"The map did not load. Check your connection and reload the page. The story list works without it.",
+    ago:h=>h<1?"less than an hour ago":Math.round(h)===1?"1 hour ago":`${Math.round(h)} hours ago`,
+    precs:{city:"city",village:"town or village",quarter:"district",mountain:"mountain",place:"site",region:"province only",country:"country only",none:"unknown"},
+    cats:{politics:["Politics and government","domestic politics, elections, parliament, local government"],economy:["Economy and business","prices, inflation, eurozone, wages, property, investment"],
+      energy:["Energy","electricity, heating, gas, nuclear, renewables"],health:["Healthcare","hospitals, medicines, health insurance, emergency care"],
+      society:["Society and social affairs","pensions, demography, benefits, civic initiatives"],justice:["Justice and crime","court cases, prosecutors, police, investigations, road accidents"],
+      world:["International news and security","EU, NATO, the Balkans, global conflicts, foreign policy"],culture:["Culture and arts","theatre, film, books, music, concerts, exhibitions, traditions"],
+      education:["Education and science","schools, universities, exams, discoveries"],tech:["Technology and digital","artificial intelligence, innovation, cybersecurity, communications"],
+      climate:["Environment and weather","forecasts, disasters, air pollution, climate"],sport:["Sport","football, volleyball, tennis, winter sports, championships"],
+      life:["Lifestyle and curiosities","travel, food, show business, health and beauty"]} }
+};
+const COLORS={politics:"#ff7468",economy:"#f4d35e",energy:"#ffad42",health:"#ff93ad",society:"#dcb893",justice:"#c6d0e8",world:"#86a8ff",culture:"#d590ff",education:"#5ccbff",tech:"#4fe0d0",climate:"#5fd896",sport:"#c6ea55",life:"#ffa9e6"};
+const ICONS={
+  politics:"M3 21h18M5 20V10M9.7 20V10M14.3 20V10M19 20V10M12 3l9 5H3z", economy:"M3 17l6-6 4 4 8-8M15 7h6v6", energy:"M13 2L4 14h7l-1 8 9-12h-7z",
+  health:"M9 3h6v6h6v6h-6v6H9v-6H3V9h6z", society:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3.5a4 4 0 0 1 0 7.5M22 21v-2a5 5 0 0 0-4-4.9",
+  justice:"M12 3v18M7 21h10M4 7h16M6 7l-3 7h6zM18 7l-3 7h6z", world:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2c3 3 4 6.5 4 10s-1 7-4 10c-3-3-4-6.5-4-10s1-7 4-10",
+  culture:"M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0", education:"M2 9l10-5 10 5-10 5zM6 11.5V17c3 3 9 3 12 0v-5.5M22 9v6",
+  tech:"M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4", climate:"M7 17a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 9 4 4 0 0 1 18 17zM8 20v2M12 20v2M16 20v2",
+  sport:"M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v5M8 21h8", life:"M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z"
+};
+const RANGES=[[23.45,42.05,"Рила","Rila"],[23.42,41.68,"Пирин","Pirin"],[24.45,41.72,"Родопи","Rhodopes"],[24.6,42.78,"Стара планина","Balkan Mountains"],[23.27,42.57,"Витоша","Vitosha"],[27.35,42.12,"Странджа","Strandzha"],[24.35,42.55,"Средна гора","Sredna Gora"]];
+const FRESH_HOURS=3;
+
+const $=id=>document.getElementById(id);
+const fold=s=>s.toLowerCase().normalize("NFC");
+const COUNTRY={bg:new Intl.DisplayNames("bg",{type:"region"}),en:new Intl.DisplayNames("en",{type:"region"})};
+const country=(cc,l)=>{try{return COUNTRY[l].of(cc)}catch{return cc}};
+let NOW=Date.now(),EV=[],info=null,down=false,limit=60;
+const S={lang:"bg",scope:"world",on:new Set(),fresh:false,q:"",picking:false,hour:0,sel:null,group:null,onlyNew:false,brief:false,full:false,me:null,geo:null,radius:50};
+let map=null,ready=false,lastKey="";
+// Версията за приложението Claude (build-phone.ps1) носи новините и картата в себе си: без сървър, без GPS.
+// Версията за интернет (SNAPSHOT.web) също е без сървър, но има GPS и сама тегли новия news.json.
+const SNAP=!!window.SNAPSHOT,APP=SNAP&&!window.SNAPSHOT.web;
+// Памет в самия браузър: любими и последно влизане. Ако е забранена, страницата работи без нея.
+const mem={get(k){try{return JSON.parse(localStorage.getItem("last24."+k))}catch{return null}},set(k,v){try{localStorage.setItem("last24."+k,JSON.stringify(v))}catch{}}};
+const FAV={cats:new Set(mem.get("cats")||[]),towns:new Set(mem.get("towns")||[])};
+const saveFav=()=>{mem.set("cats",[...FAV.cats]);mem.set("towns",[...FAV.towns])};
+const isFav=e=>FAV.cats.has(e.cat)||e.bg&&e.at&&e.prec!=="country"&&FAV.towns.has(TOWNS[nearest(e)][1]);
+// Ново влизане се брои след поне 30 минути без страницата
+const visit=mem.get("visit")||{},SEEN=visit.now&&Date.now()-visit.now>18e5?visit.now:visit.before||null;
+const markVisit=()=>{if(!document.hidden)mem.set("visit",{now:Date.now(),before:SEEN})};
+const isNew=e=>SEEN!=null&&NOW-e.h*36e5>SEEN;
+// Областните градове
+const TOWNS=[["София","Sofia",23.324,42.698],["Пловдив","Plovdiv",24.75,42.154],["Варна","Varna",27.91,43.219],["Бургас","Burgas",27.469,42.507],["Русе","Ruse",25.953,43.849],["Стара Загора","Stara Zagora",25.643,42.432],["Плевен","Pleven",24.617,43.418],["Благоевград","Blagoevgrad",23.098,42.015],["Велико Търново","Veliko Tarnovo",25.629,43.081],["Видин","Vidin",22.882,43.992],["Враца","Vratsa",23.563,43.211],["Габрово","Gabrovo",25.318,42.874],["Добрич","Dobrich",27.831,43.565],["Кърджали","Kardzhali",25.366,41.645],["Кюстендил","Kyustendil",22.692,42.283],["Ловеч","Lovech",24.718,43.132],["Монтана","Montana",23.222,43.413],["Пазарджик","Pazardzhik",24.333,42.199],["Перник","Pernik",23.033,42.597],["Разград","Razgrad",26.518,43.533],["Силистра","Silistra",27.261,44.117],["Сливен","Sliven",26.326,42.686],["Смолян","Smolyan",24.712,41.574],["Търговище","Targovishte",26.572,43.251],["Хасково","Haskovo",25.556,41.934],["Шумен","Shumen",26.923,43.271],["Ямбол","Yambol",26.5,42.482]];
+const stamp=h=>new Date(NOW-h*36e5).toLocaleString(S.lang==="bg"?"bg-BG":"en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+if(APP)for(const[l,x]of Object.entries({
+  bg:{ago:stamp,now:"целия ден",priv:"Приложението Claude не дава достъп до GPS, затова избери град.",you:"Избраният град",town:"Избери град",
+    status:(h,n,m)=>`Новини към ${stamp(0)}, ${n} статии от ${m} медии`,down:"Новините не се заредиха. Затвори страницата и я отвори отново."},
+  en:{ago:stamp,now:"whole day",priv:"The Claude app gives no access to GPS, so choose a town.",you:"Chosen town",town:"Choose a town",
+    status:(h,n,m)=>`News as of ${stamp(0)}, ${n} articles from ${m} outlets`,down:"The news did not load. Close the page and open it again."}}))Object.assign(T[l],x);
+const li=()=>S.lang==="bg"?0:1, t=()=>T[S.lang];
+function where(e,l=S.lang){
+  if(e.prec==="none")return T[l].noplace;
+  const i=l==="bg"?0:1,name=e.prec==="country"?"":e.places[i]||e.places[1-i];
+  return[name,!name||e.cc!=="BG"?country(e.cc,l):""].filter(Boolean).join(", ");
+}
+const vague=e=>e.prec==="region"||e.prec==="country"||e.prec==="none";
+const foreignText=e=>e.auto&&S.lang==="bg"?t().auto:e.langs[li()]!==S.lang?t().lang[e.langs[li()]]:"";
+const mobile=()=>innerWidth<=760, calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function el(tag,props={},...kids){const n=document.createElement(tag);
+  for(const[k,v]of Object.entries(props)){if(k==="style")for(const[a,b]of Object.entries(v))n.style.setProperty(a,b);
+    else if(k.startsWith("on"))n[k]=v;else if(k==="class")n.className=v;else n.setAttribute(k,v)}
+  n.append(...kids.filter(x=>x!=null));return n}
+const svgText=(cat,color)=>`<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[cat]}"/></svg>`;
+function orb(cat,d,hollow){const n=el("span",{class:"orb"+(hollow?" hollow":""),style:{"--c":COLORS[cat],"--d":d+"px"}});n.innerHTML=svgText(cat,"currentColor");return n}
+
+/* ---------- Филтри ---------- */
+function km(a,b){const r=Math.PI/180,x=Math.sin((b[1]-a[1])*r/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin((b[0]-a[0])*r/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+const matches=e=>-e.h<=S.hour&&(!S.fresh||e.h+S.hour<=FRESH_HOURS)&&(!S.onlyNew||isNew(e))&&fold(S.q).split(/\s+/).every(w=>e.find.includes(w));
+const topicOk=e=>!S.on.size||S.on.has(e.cat);
+const inScope=e=>S.scope!=="bg"||e.about;
+const narrowed=()=>!!(S.q.trim()||S.on.size||S.fresh||S.onlyNew);
+const passes=e=>inScope(e)&&topicOk(e)&&matches(e);
+const useLocal=e=>e.about&&(S.scope==="bg"||S.scope==="near");
+const score=e=>useLocal(e)?e.local:e.world;
+function nearby(){
+  if(!S.me)return{items:[],far:false};
+  const all=EV.filter(e=>e.at&&e.prec!=="country"&&passes(e)).map(e=>({e,d:km(S.me.at,e.at)})).sort((a,b)=>a.d-b.d),inside=all.filter(x=>x.d<=S.radius);
+  return inside.length?{items:inside,far:false}:{items:all.slice(0,5),far:all.length>0};
+}
+const listed=()=>S.scope==="near"?nearby().items.map(x=>x.e)
+  :EV.filter(e=>passes(e)&&(S.scope==="bg"||narrowed()||!e.bg||e.c>=2)).sort((a,b)=>S.scope==="bg"?a.rl-b.rl:a.rw-b.rw);
+const dateFmt=d=>d.toLocaleString(S.lang==="bg"?"bg-BG":"en-GB",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
+
+/* ---------- Панел ---------- */
+function refresh(){renderChrome();renderContent();draw()}
+function toTop(){$("content").scrollTop=0;$("panel").scrollTop=0}
+const clockAt=d=>new Date(d).toLocaleTimeString("bg-BG",{hour:"2-digit",minute:"2-digit"}).replace(/ ч\.$/,"");
+function renderChrome(){
+  const x=t();document.documentElement.lang=S.lang;document.title=x.brand;
+  $("brand").textContent=x.brand;$("sample").textContent=info?x.status(clockAt(info.at),info.articles,info.outlets,clockAt(Math.max(Date.parse(info.at)+9e5,Date.now()))):down?"":x.loading;$("home").textContent=x.home;tourLabel();
+  $("full").textContent=S.full?x.unfull:x.full;$("full").setAttribute("aria-pressed",S.full);
+  $("clockLabel").textContent=x.clock;if(!translating)trButton();
+  $("q").placeholder=x.search;$("q").setAttribute("aria-label",x.search);
+  $("pick").textContent=x.topics(S.on.size);$("pick").setAttribute("aria-expanded",S.picking);
+  $("fresh").textContent=x.fresh;$("fresh").setAttribute("aria-pressed",S.fresh);
+  $("brief").textContent=x.brief(new Date().getHours());$("brief").setAttribute("aria-pressed",S.brief);
+  const fresh=EV.filter(isNew).length;$("new").hidden=!fresh&&!S.onlyNew;$("new").textContent=x.newBtn(fresh);$("new").title=x.newHint;$("new").setAttribute("aria-label",x.newBtn(fresh)+" "+x.newHint);$("new").setAttribute("aria-pressed",S.onlyNew);
+  document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===S.lang));
+  document.querySelectorAll("[data-scope]").forEach(b=>{b.textContent=x[b.dataset.scope];b.setAttribute("aria-pressed",b.dataset.scope===S.scope)});
+}
+function renderClock(){
+  const n=listed().length,d=new Date(NOW+S.hour*36e5);
+  const text=(S.hour===0?t().now:t().until+" "+dateFmt(d))+", "+t().events(n);
+  $("ticks").replaceChildren(...EV.filter(e=>inScope(e)&&topicOk(e)).sort((a,b)=>score(b)-score(a)).slice(0,120).map(e=>el("i",{style:{left:(1-e.h/24)*100+"%","--c":COLORS[e.cat]}})));
+  $("clockOut").textContent=text;$("clock").setAttribute("aria-valuetext",text);
+}
+function cardOf(e,dist){const x=t();
+  return el("li",{class:"card"},el("button",{class:"row","data-id":e.id,onclick:()=>{stopTour();select(e.id,true)}},
+    orb(e.cat,Math.round(24+score(e)*.15),vague(e)),
+    el("span",{},el("b",{},isNew(e)&&!S.onlyNew?el("span",{class:"new"},x.isNew):null,e.title[li()]),dist?el("small",{},x.away(dist.get(e.id))):null,
+      el("small",{},[where(e),x.ago(e.h),foreignText(e),e.unconfirmed?x.warn:""].filter(Boolean).join(", ")))),
+    el("a",{class:"link",href:(e.sources.find(s=>s.title===e.title[li()])||e.sources[0]).url,target:"_blank",rel:"noopener noreferrer","aria-label":x.open+": "+e.title[li()]},x.open))}
+// Преглед: по пет най-важни от България и света, плюс любимите
+function brief(){const x=t(),used=new Set(),sect=(name,l)=>{l=l.filter(e=>!used.has(e.id)).slice(0,5);l.forEach(e=>used.add(e.id));return l.length?[el("li",{},el("h2",{class:"group"},name)),...l.map(e=>cardOf(e))]:[]};
+  const now=EV.filter(e=>-e.h<=S.hour);
+  return[el("ol",{},...sect(x.briefBg,now.filter(e=>e.bg).sort((a,b)=>a.rl-b.rl)),...sect(x.briefWorld,now.filter(e=>!e.bg).sort((a,b)=>a.rw-b.rw)),
+    ...sect(x.fav,now.filter(isFav).sort((a,b)=>score(b)-score(a)||a.rw-b.rw)))]}
+// Списък на място: по теми, най-важната тема е първа, а вътре в нея най-важната новина
+function byTopic(l){const m=new Map();for(const e of l)m.has(e.cat)?m.get(e.cat).push(e):m.set(e.cat,[e]);return[...m]}
+function renderContent(){
+  renderClock();document.body.classList.toggle("has-sel",opened());
+  const box=$("content"),x=t();
+  if(S.sel!=null){box.replaceChildren(detail(EV[S.sel]));return}
+  if(!EV.length){box.replaceChildren(el("div",{class:"note"},el("p",{role:"status"},down?x.down:x.loading),down?el("button",{class:"pill",onclick:load},x.retry):null));return}
+  if(S.picking){box.replaceChildren(...topicPicker());return}
+  const towns=()=>el("select",{id:"town","aria-label":x.town,onchange(){const c=TOWNS[this.value];S.me={at:[c[2],c[3]],i:this.value};renderContent();showMe();draw();move(nearView())}},
+    ...[["",x.town],...TOWNS.map((c,i)=>[i,c[li()]])].map(([v,n])=>{const o=el("option",{value:v},n);o.selected=String(S.me?.i??"")===String(v);if(v==="")o.disabled=true;return o}));
+  if(APP&&S.scope==="near"&&!S.me&&!S.group){box.replaceChildren(el("div",{class:"near"},towns(),el("p",{},x.priv)));return}
+  if(S.scope==="near"&&!S.me&&!S.group){
+    box.replaceChildren(el("div",{class:"note"},el("p",{role:"status"},S.geo==null?x.wait:x.geo[S.geo]),el("p",{},x.priv),S.geo==null?null:el("button",{class:"pill",onclick:locate},x.retry)));return}
+  if(S.brief&&!S.group){box.replaceChildren(...brief());return}
+  const items=S.group?inGroup():listed(),head=[];
+  let dist=null;
+  if(S.group)head.push(el("article",{class:"grouphead"},el("button",{class:"back",onclick(){stopTour();close()}},x.back),el("h2",{},groupName(items,S.group.level)),el("p",{class:"meta"},(S.group.cat?x.cats[S.group.cat][0]+", ":"")+x.news(items.length))));
+  else if(S.scope==="near"){
+    const n=nearby();dist=new Map(n.items.map(i=>[i.e.id,Math.round(i.d)]));
+    head.push(el("div",{class:"near"},APP?towns():null,el("label",{for:"radius"},x.radius),
+      el("select",{id:"radius",onchange(){S.radius=+this.value;renderContent();showMe();draw();move(nearView())}},...[10,25,50,100,250].map(r=>{const o=el("option",{value:r},x.km(r));o.selected=r===S.radius;return o})),
+      n.far?el("p",{role:"status"},x.far(S.radius)):null,el("p",{},x.priv)));
+  }
+  if(!items.length){box.replaceChildren(...head,noResults());return}
+  const card=e=>cardOf(e,dist);
+  const sorted=S.group&&items.length>5?byTopic(items):null;if(sorted)items.splice(0,items.length,...sorted.flatMap(([,l])=>l));
+  const counts=sorted&&new Map(sorted.map(([c,l])=>[c,l.length]));
+  const all=items.length,favs=S.group||S.scope==="near"||narrowed()?[]:EV.filter(e=>isFav(e)&&passes(e)).sort((a,b)=>score(b)-score(a)||a.rw-b.rw).slice(0,8);items.splice(limit);
+  const group=(name,list)=>list.length?[el("li",{},el("h2",{class:"group"},name)),...list.map(card)]:[];
+  box.replaceChildren(...[...head,el("ol",{},...group(x.fav,favs),...(favs.length&&S.scope!=="bg"?[el("li",{},el("h2",{class:"group"},x.rest))]:[]),...(sorted?byTopic(items).flatMap(([c,l])=>group(x.cats[c][0]+", "+x.news(counts.get(c)),l)):S.scope==="bg"&&!S.group?[...group(x.inBg,items.filter(e=>e.bg)),...group(x.abroad,items.filter(e=>!e.bg))]:items.map(card))),all>limit?el("div",{class:"note"},el("button",{class:"pill quiet",onclick(){limit+=60;renderContent()}},x.more(all-limit))):null].filter(Boolean));
+}
+function noResults(){
+  const x=t(),other=S.scope==="bg"?EV.filter(e=>topicOk(e)&&matches(e)).length:0;
+  return el("div",{class:"note"},el("p",{role:"status"},S.fresh?x.freshEmpty:x.empty),
+    other?el("p",{},el("button",{class:"pill",onclick:()=>setScope("world")},x.elsewhere(other))):null,
+    el("button",{class:"pill quiet",onclick(){S.on.clear();S.fresh=S.onlyNew=false;S.q=$("q").value="";S.hour=0;$("clock").value=0;refresh()}},x.reset));
+}
+function keepPlace(q){const box=$("content"),y=box.scrollTop,p=$("panel").scrollTop;refresh();box.scrollTop=y;$("panel").scrollTop=p;box.querySelector(q)?.focus({preventScroll:true})}
+function topicPicker(){
+  const x=t(),count=c=>EV.filter(e=>e.cat===c&&inScope(e)&&matches(e)).length;
+  return[el("div",{class:"pickbar"},el("button",{class:"pill",onclick(){S.picking=false;refresh();toTop()}},x.show(listed().length)),
+      el("button",{class:"pill quiet",onclick(){S.on.clear();refresh()}},x.clear)),
+    el("p",{class:"hint"},x.favHint),
+    el("ul",{class:"topics"},...Object.keys(COLORS).map(c=>el("li",{class:"topic"},el("button",{"data-cat":c,"aria-pressed":S.on.has(c),style:{"--c":COLORS[c]},
+      onclick(){S.on.has(c)?S.on.delete(c):S.on.add(c);keepPlace(`[data-cat=${c}]`)}},
+      orb(c,32),el("span",{},el("b",{},x.cats[c][0]),el("small",{},x.cats[c][1])),el("span",{class:"meta"},String(count(c)))),
+      el("button",{class:"star","data-star":c,"aria-pressed":FAV.cats.has(c),"aria-label":x.star+": "+x.cats[c][0],onclick(){FAV.cats.has(c)?FAV.cats.delete(c):FAV.cats.add(c);saveFav();keepPlace(`[data-star=${c}]`)}},FAV.cats.has(c)?"★":"☆")))),
+    el("h2",{class:"group hint"},x.favTowns),
+    el("div",{class:"towns"},...TOWNS.map((c,i)=>el("button",{"data-town":i,"aria-pressed":FAV.towns.has(c[1]),onclick(){FAV.towns.has(c[1])?FAV.towns.delete(c[1]):FAV.towns.add(c[1]);saveFav();keepPlace(`[data-town="${i}"]`)}},c[li()])))];
+}
+function detail(e){
+  const x=t(),i=li(),rows=[[x.when,dateFmt(new Date(NOW-e.h*36e5))],[x.where,where(e)],[x.prec,x.precs[e.prec]],
+    [x.score,`${e.world} ${x.of}`],...(e.about?[[x.scoreBg,`${e.local} ${x.of}`]]:[]),
+    [x.countries,e.c],[x.media,e.m],...(e.about?[[x.bgmedia,e.bm]]:[]),[x.articles,e.a]];
+  return el("article",{},el("button",{class:"back",onclick(){stopTour();close()}},x.back),
+    el("div",{class:"tag"},orb(e.cat,28),x.cats[e.cat][0]),
+    el("h2",{},e.title[i]),e.unconfirmed?el("span",{class:"warn"},x.warn):null,
+    foreignText(e)?el("p",{class:"meta"},foreignText(e)):null,
+    S.scope==="near"&&S.me&&e.at?el("p",{class:"meta"},x.away(Math.round(km(S.me.at,e.at)))):null,
+    e.text[i]?el("p",{},e.text[i]):null,el("h3",{},x.sources),
+    el("ul",{class:"sources"},...e.sources.map(s=>el("li",{},el("a",{class:"link",href:s.url,target:"_blank",rel:"noopener noreferrer"},s.name),el("small",{},[s.cc==="BG"?"":s.cc==="UN"?"":country(s.cc,S.lang),s.lang!==S.lang?x.lang[s.lang]:""].filter(Boolean).join(", "))))),
+    el("p",{class:"meta"},x.source),el("dl",{},...rows.flatMap(([k,v])=>[el("dt",{},k),el("dd",{},String(v))])));
+}
+function select(id,fly){
+  S.sel=id;renderContent();toTop();if(!tour)$("content").querySelector(".back").focus({preventScroll:true});draw();
+  const e=EV[id];if(fly&&e.at)move({center:e.at,zoom:Math.max(ready?map.getZoom():0,e.prec==="country"?(e.bg?6.3:3.8):e.bg?(/village|mountain|place|quarter/.test(e.prec)?9:9.1):4)});
+}
+function close(){const id=S.sel;if(id==null)S.group=null;S.sel=null;renderContent();draw();$("content").querySelector(`[data-id="${id}"]`)?.focus()}
+
+/* ---------- Обиколка на най-важните новини ---------- */
+let tour=null;
+function tourLabel(){$("tour").textContent=tour?t().stop(tour.i+1,tour.ids.length):t().tour}
+function tourStep(){
+  if(tour.i>=tour.ids.length){stopTour();S.sel=null;renderContent();draw();move(scopeView());return}
+  select(tour.ids[tour.i],true);tourLabel();tour.timer=setTimeout(()=>{tour.i++;tourStep()},8000);
+}
+function stopTour(){if(!tour)return;clearTimeout(tour.timer);tour=null;tourLabel()}
+$("tour").onclick=()=>{if(tour){stopTour();return}
+  S.group=null;const ids=listed().filter(e=>e.at).slice(0,5).map(e=>e.id);if(ids.length){tour={ids,i:0};tourStep()}};
+
+/* ---------- Около мен ---------- */
+function locate(){
+  if(APP){renderContent();showMe();if(S.me)move(nearView());return}
+  S.geo=null;S.me=null;showMe();renderContent();
+  if(!navigator.geolocation){S.geo=0;renderContent();return}
+  navigator.geolocation.getCurrentPosition(p=>{
+    S.me={at:[p.coords.longitude,p.coords.latitude]};
+    if(S.scope!=="near")return;
+    renderContent();showMe();draw();if(S.sel==null)move(nearView());
+  },err=>{S.geo=err.code;if(S.scope==="near")renderContent()},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+}
+function ring(at,r){const pts=[];for(let i=0;i<=72;i++){const a=i*Math.PI/36,dy=r/110.574*Math.sin(a),dx=r/(111.32*Math.cos(at[1]*Math.PI/180))*Math.cos(a);pts.push([at[0]+dx,at[1]+dy])}return pts}
+function showMe(){
+  if(!ready)return;
+  const on=S.scope==="near"&&S.me;
+  map.getSource("me").setData({type:"FeatureCollection",features:on?[
+    {type:"Feature",geometry:{type:"Polygon",coordinates:[ring(S.me.at,S.radius)]},properties:{}},
+    {type:"Feature",geometry:{type:"Point",coordinates:S.me.at},properties:{you:t().you}}]:[]});
+}
+
+/* ---------- Превод на английските заглавия с преводача, вграден в браузъра (Chrome на компютър) ---------- */
+const TR=mem.get("tr")||{};let translator=null,canTranslate=false,translating=false;
+const LANGS={sourceLanguage:"en",targetLanguage:"bg"};
+const english=()=>EV.filter(e=>e.langs[0]==="en"&&!e.auto).sort((a,b)=>a.rw-b.rw);
+const applyTr=e=>{const b=TR[e.title[1]];if(b){e.title=[b,e.title[1]];e.auto=true;e.find+=" "+fold(b)}};
+function trButton(msg){const n=english().length,b=$("translate");b.hidden=!(msg||canTranslate&&S.lang==="bg"&&n);b.disabled=translating;b.textContent=msg||t().translate(n)}
+async function translate(){
+  if(translating)return;translating=true;trButton(t().translating);let ok=true;
+  try{translator=translator||await Translator.create(LANGS);
+    const l=english();for(let i=0;i<l.length;i++){TR[l[i].title[1]]=await translator.translate(l[i].title[1]);applyTr(l[i]);if(i%25===24)refresh()}
+    const live=new Set(EV.map(e=>e.title[1]));for(const k in TR)if(!live.has(k))delete TR[k];mem.set("tr",TR)
+  }catch(err){console.warn(err);ok=false}
+  translating=false;refresh();trButton(ok?"":t().noTranslate)}
+$("translate").onclick=translate;
+if("Translator"in self)Translator.availability(LANGS).then(a=>{canTranslate=a!=="unavailable";trButton()}).catch(()=>{});
+
+/* ---------- Карта ---------- */
+const opened=()=>S.sel!=null||S.group!=null;
+const panelOn=()=>!S.full||opened();
+const pad=()=>mobile()?{left:0,top:0,right:0,bottom:innerHeight*(panelOn()?(S.full?.44:.54):0)+50}:{left:panelOn()?380:0,top:0,right:0,bottom:60};
+function move(o){if(ready)map[calm?"jumpTo":"flyTo"]({padding:pad(),duration:1800,...o})}
+const room=()=>{const p=pad();return Math.min(innerWidth-p.left,innerHeight-p.bottom)};
+function homeView(){const lat=28;return{center:[20,lat],zoom:Math.log2(room()*.86*Math.PI/512*Math.cos(lat*Math.PI/180))}}
+const bgView=()=>({center:[25.3,42.7],zoom:mobile()?5.3:6.5});
+function nearView(){
+  const n=nearby(),r=n.far?Math.min(n.items[0].d*1.15,3000):S.radius;
+  return{center:S.me.at,zoom:Math.max(1.5,Math.log2(40075*Math.cos(S.me.at[1]*Math.PI/180)*room()*.85/(512*2*r)))};
+}
+const scopeView=()=>S.scope==="bg"?bgView():S.scope==="near"&&S.me?nearView():homeView();
+
+/* Групиране: едно балонче на място, вместо купчина от отделни.
+   Ниво 0 (цялата Земя): по държави. Ниво 1: в България по най-близък областен град, по света по градове. Ниво 2: точните места. */
+// Ниво 3: новините от голям град се разпръскват в кръг около него по теми. Нива 4 и 5: една по една. Най-горе винаги е най-важното.
+const LEVELS=[3.6,7.3,8.7,9.9,11.7];
+const SPLIT=5,SINGLES=24;
+const nearest=e=>e.town??=TOWNS.reduce((b,c,i)=>{const d=km(e.at,[c[2],c[3]]);return d<b[1]?[i,d]:b},[0,1e9])[0];
+const groupKey=(e,l)=>l===0?"0"+e.cc:l===1&&e.bg?"1t"+nearest(e):Math.min(l,2)+e.at.join();
+const val=(e,l=level)=>useLocal(e)||e.about&&l>0?e.local:e.world;
+const byVal=l=>(a,b)=>val(b,l)-val(a,l)||(a.about&&b.about?a.rl-b.rl:a.rw-b.rw);
+// n места в кръг (или два), подредени от горе надолу
+function spots(at,n,l){
+  const inner=l>3&&n>9?Math.round(n*.38):0,k=l===5?.3:1,R=l===3?10:n>9?6.2:3.8,out=[];
+  const ring=(m,r,turn)=>{for(let i=0;i<m;i++){const a=(i+turn)*2*Math.PI/m;out.push([Math.sin(a)*r*k,Math.cos(a)*r*k])}};
+  ring(n-inner,R,0);if(inner)ring(inner,3.4,.5);
+  return out.sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(([x,y])=>[at[0]+x/(111.32*Math.cos(at[1]*Math.PI/180)),at[1]+y/110.574]);
+}
+function groups(l){
+  const G=new Map(),out=new Map();
+  for(const e of EV)if(e.at&&(e.id===S.sel||passes(e))){const k=groupKey(e,l);G.has(k)?G.get(k).push(e):G.set(k,[e])}
+  for(const[k,items]of G){items.sort(byVal(l));const e=items[0],at=l===1&&e.bg&&items.length>1?TOWNS[nearest(e)].slice(2):e.at;
+    if(l<3||items.length<SPLIT){out.set(k,{items,at});continue}
+    if(l===3){const cats=byTopic(items);if(cats.length<2){out.set(k,{items,at});continue}
+      const p=spots(at,cats.length,3);cats.forEach(([c,list],i)=>out.set("3"+k+c,{items:list,at:p[i],cat:c,split:true,up:!i,left:p[i][0]<at[0]-.002}));continue}
+    const top=items.slice(0,SINGLES),rest=items.slice(SINGLES),p=spots(at,top.length,l);
+    if(S.sel!=null&&rest.some(e=>e.id===S.sel)){rest.push(top.pop());top.push(EV[S.sel]);rest.splice(rest.indexOf(EV[S.sel]),1)}
+    top.forEach((e,i)=>out.set(l+k+e.key,{items:[e],at:p[i],split:true,up:!i,left:p[i][0]<at[0]-.002,inner:top.length>9&&km(p[i],at)<(l===5?1.4:4.5)}));if(rest.length)out.set(k,{items:rest.sort(byVal(l)),at})}
+  return out;
+}
+function groupName(items,l){
+  const x=t(),e=items[0];if(!e)return"";
+  if(l===0)return country(e.cc,S.lang);
+  const wide=items.some(e=>e.prec==="country");
+  if(e.bg&&wide)return x.capital;
+  if(e.bg&&l===1)return x.region(TOWNS[nearest(e)][li()]);
+  return where(wide?items.find(e=>e.prec==="country"):e);
+}
+const inGroup=()=>[...groups(S.group.level).get(S.group.key)?.items||[]];
+// Нивото се сменя с малък запас и чак след като приближаването се задържи, за да не премигва на границата.
+let level=0,since=0;
+function pickLevel(z,still){
+  let l=0;LEVELS.forEach((b,i)=>{if(z>=b+(level>i?-.25:0))l=i+1});
+  if(l===level){since=0;return}
+  since=since||performance.now();if(still||performance.now()-since>350){level=l;since=0}
+}
+// Рамката винаги е вдясно от точката; ако няма място до края на екрана, не се показва. Нови рамки идват чак когато картата спре.
+let settled=true,fits=new Map(),shown=new Map(),nextId=1,ticking=0;
+function draw(force){
+  if(!ready)return;
+  const z=map.getZoom(),still=settled;settled=false;pickLevel(z,still);
+  const G=groups(level);
+  const sel=S.sel!=null?[...G].find(([,g])=>g.items.some(e=>e.id===S.sel))?.[0]:S.group?.level===level?S.group.key:null;
+  // По-важните места се виждат отдалеч; веднъж появило се, мястото остава при по-нататъшно приближаване.
+  const rank=l=>Math.min(...l.map(e=>e.rw)),order=[...G].map(([k,g])=>[k,g.items,g.items.some(isFav)?-1:rank(g.items)]).sort((a,b)=>a[2]-b[2]);
+  const vis=order.filter(([k,l,r],i)=>k===sel||narrowed()||S.scope!=="world"||l[0].bg||(level===0?i<(mobile()?16:24)||i<45&&z>=2.2||z>=3:r<140||z>=4.6)).slice(0,220);
+  const p0=pad(),right=innerWidth-(mobile()?192:215),bottom=innerHeight-p0.bottom-45,old=fits;
+  fits=new Map(vis.map(([k,l])=>{if(!still&&!old.get(k))return[k,false];const g=G.get(k),p=map.project(g.at);if(g.inner&&k!==sel)return[k,false];if(g.up)return[k,p.x>p0.left+115&&p.x<innerWidth-115&&p.y>175&&p.y<bottom];return[k,p.x>p0.left+(g.left?innerWidth-right:0)&&p.x<(g.left?innerWidth:right)&&p.y>105&&p.y<bottom&&(p.y>130||p.x<right-60)]}));
+  const key=[S.lang,S.scope,NOW,level,sel,vis.map(([k,l])=>k+":"+l[0].id+":"+l.length+(fits.get(k)?"":"x"))].join();
+  if(key===lastKey&&!force)return;lastKey=key;
+  const x=t(),now=new Set();
+  for(const[k,l]of vis){now.add(k);
+    const e=l[0],s=val(e),n=l.length,was=shown.get(k),{at,cat,split,left,up}=G.get(k);
+    // Малко закъснение: първо изчезва старото, после идва новото.
+    shown.set(k,{id:was?.id??nextId++,a:was?.a??(calm?.99:-.35),to:1,n,cat,first:e.id,f:{type:"Feature",geometry:{type:"Point",coordinates:at},
+      properties:{k,cat:e.cat,label:fits.get(k)?shortTitle(e.title[li()]):"",sub:n>1?(cat?x.cats[cat][0]:groupName(l,level))+", "+x.news(n):where(e)+", "+x.ago(e.h),count:n>1?String(n):"",color:COLORS[e.cat],
+        r:9+(s/100)**1.2*13+Math.min(6,Math.log2(n)),hollow:l.every(vague),sel:k===sel,side:up?"up":left?"left":"right",split:!!split,s,fade:1-.4*e.h/24}}})}
+  for(const[k,g]of shown)if(!now.has(k)){g.to=0;if(calm)shown.delete(k)}
+  paint();if(!ticking){ticking=performance.now();requestAnimationFrame(tick)}
+}
+function paint(){
+  map.getSource("events").setData({type:"FeatureCollection",features:[...shown.values()].map(g=>({...g.f,id:g.id}))});
+}
+// Плавно появяване и изчезване за около 0,8 секунди
+function tick(now){
+  // Докато картата още приема новите данни, прозрачността не се пипа: иначе MapLibre търси балонче, което вече го няма.
+  if(!map.isSourceLoaded("events")){ticking=now;requestAnimationFrame(tick);return}
+  const step=Math.min(60,Math.max(0,now-ticking))/800;ticking=now;let busy=false,gone=false;
+  for(const[k,g]of shown){if(g.a===g.to)continue;
+    g.a=g.to?Math.min(1,g.a+step):Math.max(0,Math.min(1,g.a)-step*1.3);
+    map.setFeatureState({source:"events",id:g.id},{a:Math.max(0,g.a)});
+    if(g.a!==g.to)busy=true;else if(!g.to){shown.delete(k);gone=true}}
+  if(gone)paint();
+  if(busy)requestAnimationFrame(tick);else ticking=0;
+}
+function openGroup(k){
+  const g=shown.get(k);if(!g)return;
+  if(g.n===1){S.group=null;select(g.first,S.full);return}
+  S.sel=null;S.group={key:k,level,cat:g.cat};limit=60;S.picking=false;renderContent();toTop();$("content").querySelector(".back").focus({preventScroll:true});draw();
+  if(k==="0BG")move(bgView());
+  // Голямо място: приближаване, докато новините се разпръснат около него
+  else if(level>0&&level<3&&g.n>=SPLIT)move({center:g.f.geometry.coordinates,zoom:mobile()?8.8:9.1,padding:{...pad(),top:mobile()?70:0}});
+}
+const shortTitle=s=>s.length>80?s.slice(0,s.lastIndexOf(" ",78))+"…":s;
+function labels(){
+  const f=S.lang==="bg"?["coalesce",["get","name:bg"],["get","name_en"],["get","name"]]:["coalesce",["get","name_en"],["get","name:latin"],["get","name"]];
+  map.getStyle().layers.forEach(l=>{if(/^(place_|water_name|peaks)/.test(l.id))map.setLayoutProperty(l.id,"text-field",f)});
+  map.getSource("ranges").setData({type:"FeatureCollection",features:RANGES.map(r=>({type:"Feature",geometry:{type:"Point",coordinates:[r[0],r[1]]},properties:{n:r[2+li()]}}))});
+  showMe();
+}
+function recolor(style){
+  style.layers=style.layers.filter(l=>!/pier|oneway|aeroway|ice_shelf/.test(l.id));
+  for(const l of style.layers){l.paint=l.paint||{};
+    if(l.type==="background")l.paint={"background-color":"#2b6a46"};
+    else if(l.type==="fill"){const c=l.id==="water"?"#0b2447":/glacier/.test(l.id)?"#a9cdb8":/wood|park/.test(l.id)?"#225a3a":/building/.test(l.id)?"#3f7f5a":"#33754f";l.paint={"fill-color":c}}
+    else if(l.type==="line"){const c=/boundary/.test(l.id)?"#a5d6b4":/waterway/.test(l.id)?"#0b2447":/casing/.test(l.id)?"#1d4f33":"#5f9f78";l.paint={...l.paint,"line-color":c}}
+    else if(l.type==="symbol"){l.paint={...l.paint,"text-color":/water/.test(l.id)?"#7fa3d6":"#e2f3e6","text-halo-color":"#123a25","text-halo-width":1.2}}
+  }
+  style.projection={type:"globe"};
+  style.sky={"atmosphere-blend":["interpolate",["linear"],["zoom"],0,.9,5,.7,7,0]};
+  return style;
+}
+async function addImages(){
+  await Promise.all(Object.entries(COLORS).flatMap(([cat,color])=>{
+    const c=document.createElement("canvas");c.width=c.height=48;const g=c.getContext("2d");
+    g.beginPath();g.roundRect(2,2,44,44,10);g.fillStyle="#0e1a38";g.fill();g.lineWidth=3;g.strokeStyle=color;g.stroke();
+    map.addImage("frame-"+cat,g.getImageData(0,0,48,48),{pixelRatio:2,stretchX:[[16,32]],stretchY:[[16,32]]});
+    // Балонче и иконка в една картинка, за да се припокриват правилно.
+    return[["icon-","#101b3a",color,"#0c1c42"],["hollow-",color,"#0e1a38",color]].map(async([name,ink,fill,edge])=>{
+      const im=new Image(48,48);im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svgText(cat,ink));if(!im.complete)await new Promise((ok,no)=>{im.onload=ok;im.onerror=no});
+      const b=document.createElement("canvas");b.width=b.height=104;const d=b.getContext("2d");
+      d.beginPath();d.arc(52,52,48,0,7);d.fillStyle=fill;d.fill();d.lineWidth=name==="icon-"?4:7;d.strokeStyle=edge;d.stroke();d.drawImage(im,24,24,56,56);
+      map.addImage(name+cat,d.getImageData(0,0,104,104),{pixelRatio:2})});
+  }));
+  map.addImage("blank",{width:20,height:20,data:new Uint8Array(1600)});
+}
+// Карта от файла към страницата вместо от интернет. Липсващо парче = картата разтяга по-едрото под него.
+const note=msg=>{const n=$("mapError");n.hidden=!msg;n.replaceChildren(...[].concat(msg||[]))};
+const words=(bg,en)=>S.lang==="bg"?bg:en;
+function mapFailed(err){console.error(err);
+  note([words("Картата не се зареди. ","The map did not load. "),el("button",{class:"pill",onclick(){location.reload()}},t().retry),el("small",{},String(err?.message||err).slice(0,140))])}
+// Разархивиране: първо вграденото в браузъра; ако го няма или откаже, библиотека fflate (от страницата, после от CDN).
+const script=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("script "+src));document.head.append(s)});
+async function gunzip(z){
+  if(self.DecompressionStream)try{return new Uint8Array(await new Response(new Response(z).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())}catch(err){console.warn(err)}
+  for(const src of["https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js","https://unpkg.com/fflate@0.8.2/umd/index.js"]){if(self.fflate)break;try{await script(src)}catch(err){console.warn(err)}}
+  if(!self.fflate)throw new Error(words("Браузърът не може да разархивира картата.","The browser cannot unpack the map."));
+  return fflate.gunzipSync(z);
+}
+async function pack(file){
+  let last;for(let n=0;n<3;n++)try{
+    const r=await fetch(file);if(!r.ok)throw new Error(file+" "+r.status);
+    const p=await r.json(),bin=atob(p.data),z=new Uint8Array(bin.length);for(let i=0;i<z.length;i++)z[i]=bin.charCodeAt(i);
+    return{style:p.style,index:p.index,bytes:await gunzip(z)};
+  }catch(err){last=err;await new Promise(ok=>setTimeout(ok,1000))}
+  throw last;
+}
+async function packedMap(){
+  note(words("Зареждам глобуса…","Loading the globe…"));
+  const p=await pack("world.json");let detail=null;
+  const cut=(q,k)=>{const i=q.index[k];return i&&{data:q.bytes.slice(i[0],i[0]+i[1]).buffer}};
+  maplibregl.addProtocol("pack",async({url})=>{const k=decodeURIComponent(url.slice(7)),hit=cut(p,k);
+    if(hit)return hit;
+    if(/^Noto/.test(k))return{data:new ArrayBuffer(0)};
+    // Подробната част се тегли чак когато потрябва при приближаване.
+    detail=detail||pack("detail.json").catch(err=>{detail=null;throw err});
+    const d=cut(await detail,k);if(d)return d;
+    throw Object.assign(new Error("no tile"),{status:404})});
+  const st=p.style;delete st.sprite;st.glyphs="pack://{fontstack}/{range}";
+  st.sources={openmaptiles:{type:"vector",tiles:["pack://{z}/{x}/{y}"],minzoom:0,maxzoom:9,attribution:"<a href=\"https://openfreemap.org\">OpenFreeMap</a> <a href=\"https://www.openmaptiles.org/\">© OpenMapTiles</a> <a href=\"https://www.openstreetmap.org/copyright\">© OpenStreetMap</a>"}};
+  for(const l of st.layers)if(l.layout)delete l.layout["icon-image"];
+  return st;
+}
+async function start(){
+  try{
+    const base=SNAP?await packedMap():await fetch("https://tiles.openfreemap.org/styles/dark").then(r=>{if(!r.ok)throw new Error("style "+r.status);return r.json()});
+    const h=homeView();
+    map=new maplibregl.Map({container:"map",style:recolor(base),center:calm?h.center:[-50,15],zoom:h.zoom-(calm?0:.5),minZoom:0,maxZoom:SNAP?12:15,fadeDuration:600,attributionControl:{compact:true,customAttribution:"GeoNames"}});
+    map.setPadding(pad());
+    map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+    map.touchZoomRotate.disableRotation();map.dragRotate.disable();
+  }catch(err){mapFailed(err);return}
+  let lastErr=null;map.on("error",e=>{if(e.error?.status!==404)lastErr=e.error});
+  const slow=setTimeout(()=>mapFailed(lastErr||new Error("timeout")),30000);
+  map.once("load",()=>{clearTimeout(slow);note()});
+  map.on("load",async()=>{
+    await addImages();
+    const none={type:"FeatureCollection",features:[]},font=["Noto Sans Regular"];
+    for(const s of ["ranges","me","events"])map.addSource(s,{type:"geojson",data:none});
+    map.addLayer({id:"peaks",type:"symbol",source:"openmaptiles","source-layer":"mountain_peak",minzoom:9,layout:{"text-font":font,"text-size":12},paint:{"text-color":"#cfe8d6","text-halo-color":"#123a25","text-halo-width":1}});
+    map.addLayer({id:"ranges",type:"symbol",source:"ranges",minzoom:6,layout:{"text-field":["get","n"],"text-font":font,"text-size":15,"text-letter-spacing":.18},paint:{"text-color":"#b4e0c2","text-halo-color":"#123a25","text-halo-width":1}});
+    const area=["==",["geometry-type"],"Polygon"],spot=["==",["geometry-type"],"Point"];
+    map.addLayer({id:"me-area",type:"fill",source:"me",filter:area,paint:{"fill-color":"#ffd98a","fill-opacity":.08}});
+    map.addLayer({id:"me-ring",type:"line",source:"me",filter:area,paint:{"line-color":"#ffd98a","line-width":1.5,"line-dasharray":[3,2]}});
+    const order={"circle-sort-key":["get","s"]};
+    map.addLayer({id:"glow",type:"circle",source:"events",layout:order,paint:{"circle-color":["get","color"],"circle-radius":["*",["get","r"],["case",["get","sel"],2.4,1.7]],"circle-blur":1,"circle-opacity":["*",.55,["get","fade"],["max",0,["coalesce",["feature-state","a"],0]]]}});
+    map.addLayer({id:"bubbles",type:"circle",source:"events",layout:order,paint:{"circle-color":"#0c1c42","circle-radius":["get","r"],"circle-opacity":["max",0,["coalesce",["feature-state","a"],0]]}});
+    map.addLayer({id:"icons",type:"symbol",source:"events",layout:{"icon-image":["concat",["case",["get","hollow"],"hollow-","icon-"],["get","cat"]],"icon-size":["/",["get","r"],25],"icon-allow-overlap":true,"icon-ignore-placement":true,
+      "text-field":["get","count"],"text-font":["Noto Sans Bold"],"text-size":mobile()?12:13,"text-allow-overlap":true,"text-ignore-placement":true,"text-offset":["interpolate",["linear"],["get","r"],8,["literal",[.6,-.6]],30,["literal",[1.7,-1.7]]],
+      "symbol-sort-key":["case",["get","sel"],1000,["get","s"]]},paint:{"icon-opacity":["*",["get","fade"],["max",0,["coalesce",["feature-state","a"],0]]],"text-opacity":["max",0,["coalesce",["feature-state","a"],0]],"text-color":"#ffffff","text-halo-color":"#0a1533","text-halo-width":2.5}});
+    map.addLayer({id:"picked",type:"circle",source:"events",filter:["get","sel"],paint:{"circle-color":"#ffffff","circle-opacity":0,"circle-radius":["get","r"],"circle-stroke-color":"#ffffff","circle-stroke-width":3,"circle-stroke-opacity":["max",0,["coalesce",["feature-state","a"],0]]}});
+    map.addLayer({id:"me-dot",type:"circle",source:"me",filter:spot,paint:{"circle-color":"#2f7bff","circle-radius":8,"circle-stroke-color":"#ffffff","circle-stroke-width":3}});
+    map.addLayer({id:"titles",type:"symbol",source:"events",filter:["!=",["get","label"],""],layout:{
+      "text-field":["format",["get","label"],{"text-font":["literal",["Noto Sans Bold"]]},"\n",{},["get","sub"],{"font-scale":.86,"text-color":"#aab8dc"}],
+      "text-font":font,"text-size":mobile()?11:12.5,"text-max-width":mobile()?11:14,"text-anchor":["match",["get","side"],"up","bottom","left","right","left"],"text-justify":"left",
+      "text-offset":["match",["get","side"],"up",["interpolate",["linear"],["get","r"],8,["literal",[0,-1.6]],24,["literal",[0,-3]],30,["literal",[0,-3.5]]],"left",["interpolate",["linear"],["get","r"],8,["literal",[-2,0]],24,["literal",[-3.4,0]],30,["literal",[-4,0]]],["interpolate",["linear"],["get","r"],8,["literal",[2,0]],24,["literal",[3.4,0]],30,["literal",[4,0]]]],
+      "icon-image":["concat","frame-",["get","cat"]],"icon-text-fit":"both","icon-text-fit-padding":[5,8,5,8],"symbol-sort-key":["case",["get","sel"],-1000,["-",0,["get","s"]]]},
+      paint:{"text-color":"#ffffff","text-opacity":["max",0,["coalesce",["feature-state","a"],0]],"icon-opacity":["max",0,["coalesce",["feature-state","a"],0]]}});
+    // невидими икони, за да не закриват рамките други важни балончета
+    map.addLayer({id:"blockers",type:"symbol",source:"events",filter:["any",["get","split"],[">=",["get","s"],mobile()?62:50]],layout:{"icon-image":"blank","icon-size":["/",["get","r"],10],"icon-allow-overlap":true}});
+    map.addLayer({id:"me-label",type:"symbol",source:"me",filter:spot,layout:{"text-field":["get","you"],"text-font":["Noto Sans Bold"],"text-size":13,"text-anchor":"bottom","text-offset":[0,-1],"text-allow-overlap":true},paint:{"text-color":"#ffffff","text-halo-color":"#0a1533","text-halo-width":2}});
+    ready=true;labels();draw(true);let last=0;map.on("move",()=>{const n=performance.now();if(n-last>150){last=n;draw()}});map.on("moveend",()=>{settled=true;draw()});
+    for(const ev of ["dragstart","wheel"])map.on(ev,stopTour);
+    setTimeout(()=>document.querySelector(".maplibregl-compact-show .maplibregl-ctrl-attrib-button")?.click(),6000);
+    if(S.sel==null&&!calm)map.easeTo({...scopeView(),padding:pad(),duration:2600});
+
+    const tip=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:22,maxWidth:"260px"});
+    // Докато данните се сменят, търсенето под мишката може да хвърли грешка; тогава просто няма резултат.
+    const under=(area,layer)=>{try{return map.queryRenderedFeatures(area,{layers:[layer]})}catch{return[]}};
+    const live=f=>shown.get(f.properties.k)?.to===1;
+    map.on("mousemove",e=>{const f=under(e.point,"bubbles").filter(live)[0];map.getCanvas().style.cursor=f?"pointer":"";
+      if(!f||under(undefined,"titles").some(x=>x.properties.k===f.properties.k)){tip.remove();return}
+      const g=shown.get(f.properties.k);tip.setLngLat(g.f.geometry.coordinates).setText(EV[g.first].title[li()]+(g.n>1?" ("+g.f.properties.sub+")":"")).addTo(map)});
+    map.on("mouseout",()=>tip.remove());
+    map.on("click",e=>{const q=8,far=f=>{const p=map.project(shown.get(f.properties.k).f.geometry.coordinates);return Math.hypot(p.x-e.point.x,p.y-e.point.y)};
+      const f=under([[e.point.x-q,e.point.y-q],[e.point.x+q,e.point.y+q]],"bubbles").filter(live).sort((a,b)=>far(a)-far(b))[0]
+        ||under(e.point,"titles").filter(live)[0];
+      if(f){tip.remove();stopTour();openGroup(f.properties.k)}
+      else if(S.full&&opened()){stopTour();S.sel=null;close()}});
+  });
+}
+
+/* ---------- Управление ---------- */
+// Нови данни от сървъра; отворената новина остава отворена.
+let loading=false;
+async function load(){
+  if(loading||tour)return;loading=true;
+  const accept=(out,tr)=>{const l=out.events.map(e=>{const b=e.langs[0]==="en"&&tr?.[e.title[1]];return b?{...e,title:[b,e.title[1]],auto:true}:e}).map((e,id)=>({...e,id,find:fold([...e.title,...e.text,where(e,"bg"),where(e,"en"),...e.sources.map(s=>s.title+" "+s.name),T.bg.cats[e.cat][0],T.en.cats[e.cat][0]].join(" "))}));l.forEach(e=>{if(e.langs[0]==="en"&&!e.auto)applyTr(e)});return l};
+  if(SNAP){
+    try{const j=await(await fetch("news.json",{cache:"no-cache"})).json();if(info?.at===j.updated){loading=false;return}const open=EV[S.sel]?.key;NOW=j.now;EV=accept(j,j.tr);S.sel=open?EV.find(e=>e.key===open)?.id??null:null;info={at:j.updated,articles:j.articles,outlets:j.outlets};down=false}
+    catch(err){console.error(err);down=!EV.length}
+    settled=true;refresh();loading=false;return;
+  }
+  try{
+    let r;for(let i=0;i<40;i++){r=await fetch("/api/news");if(r.status!==503)break;await new Promise(ok=>setTimeout(ok,1000))}
+    if(!r.ok)throw new Error("news "+r.status);
+    const j=await r.json();
+    if(info?.at!==j.updated||Date.now()-NOW>6e5){
+      const feeds=await(await fetch("/feeds.json")).json(),utf=new TextDecoder(),raw={};
+      for(const k in j.feeds)raw[k]=utf.decode(Uint8Array.from(atob(j.feeds[k].data),c=>c.charCodeAt(0)));
+      const now=Date.now(),out=PIPELINE.run(raw,feeds,PLACES,now),open=EV[S.sel]?.key;
+      const tr=await fetch("/translations.json").then(r=>r.ok?r.json():null).catch(()=>null);NOW=now;EV=accept(out,tr);
+      info={at:j.updated,articles:out.articles,outlets:Object.keys(j.feeds).length};down=false;
+      const again=open&&EV.find(e=>e.sources.some(s=>s.url===open)||e.key===open);
+      if(again)S.sel=again.id;else S.sel=null;
+      const y=[$("content").scrollTop,$("panel").scrollTop];settled=true;refresh();[$("content").scrollTop,$("panel").scrollTop]=y;
+    }
+  }catch(err){console.error(err);down=!EV.length;refresh()}
+  loading=false;
+}
+function setScope(s){
+  limit=60;
+  stopTour();S.scope=s;S.sel=S.group=null;S.picking=S.brief=false;refresh();showMe();toTop();
+  if(s==="near")locate();else move(scopeView());
+}
+function setFull(on){
+  if(S.full===on)return;
+  S.full=on;document.body.classList.toggle("full",on);renderChrome();renderContent();
+  // Където браузърът не позволява истински цял екран (iPhone), картата просто заема цялата страница.
+  if(on)document.documentElement.requestFullscreen?.().catch(()=>{});
+  else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  if(ready)map.easeTo({padding:pad(),duration:calm?0:400});
+}
+$("full").onclick=()=>setFull(!S.full);
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)setFull(false)});
+document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{S.lang=b.dataset.lang;refresh();if(ready)labels()});
+document.querySelectorAll("[data-scope]").forEach(b=>b.onclick=()=>setScope(b.dataset.scope));
+$("home").onclick=()=>setScope("world");
+$("q").oninput=e=>{stopTour();S.q=e.target.value;S.sel=S.group=null;S.picking=S.brief=false;refresh()};
+$("q").onkeydown=e=>{if(e.key==="Enter"){const first=listed()[0];if(S.q.trim()&&first?.at){e.target.blur();move({center:first.at,zoom:first.bg?7:3.6})}}};
+$("pick").onclick=()=>{stopTour();S.sel=S.group=null;S.brief=false;S.picking=!S.picking;refresh();toTop()};
+$("fresh").onclick=()=>{stopTour();S.sel=S.group=null;S.picking=S.brief=false;S.fresh=!S.fresh;refresh()};
+$("brief").onclick=()=>{stopTour();S.sel=S.group=null;S.picking=false;S.brief=!S.brief;refresh();toTop()};
+$("new").onclick=()=>{stopTour();S.sel=S.group=null;S.picking=S.brief=false;S.onlyNew=!S.onlyNew;refresh();toTop()};
+$("clock").oninput=e=>{stopTour();S.hour=+e.target.value;S.sel=null;renderContent();draw()};
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(opened()){stopTour();close()}else if(S.full)setFull(false)});
+addEventListener("resize",()=>{if(ready)map.setPadding(pad())});
+renderChrome();renderContent();start();load();markVisit();setInterval(markVisit,6e4);
+if(!APP){setInterval(load,6e4);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()})}
+</script>
+</body>
+</html>
